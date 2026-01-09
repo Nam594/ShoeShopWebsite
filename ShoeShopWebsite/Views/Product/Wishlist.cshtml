@@ -1,0 +1,227 @@
+﻿@model IEnumerable<ShoeShopWebsite.Models.Product>
+
+@{
+    ViewData["Title"] = "Danh sách yêu thích";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h3 class="mb-0">@ViewData["Title"]</h3>
+        </div>
+
+        @if (Model != null && Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Sản phẩm</th>
+                            <th scope="col">Ảnh</th>
+                            <th scope="col">Giá</th>
+                            <th scope="col">Kích thước</th>
+                            <th scope="col">Màu sắc</th>
+                            <th scope="col">Số lượng</th>
+                            <th scope="col">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr class="wishlist-item" data-product-id="@item.ProductID">
+                                <td>@item.ProductName</td>
+                                <td>
+                                    @if (item.ProductImages != null && item.ProductImages.Any())
+                                    {
+                                        var primaryImage = item.ProductImages.FirstOrDefault(img => img.IsPrimary) ?? item.ProductImages.First();
+                                        <img src="@primaryImage.ImageURL" alt="@item.ProductName" class="img-fluid" style="max-width: 100px; max-height: 100px; object-fit: cover;">
+                                    }
+                                    else
+                                    {
+                                        <img src="/images/no-image.png" alt="No Image" class="img-fluid" style="max-width: 100px; max-height: 100px; object-fit: cover;">
+                                    }
+                                </td>
+                                <td>@item.Price.ToString("N0") đ</td>
+                                <td>
+                                    <select class="form-select form-select-sm size-select" data-id="@item.ProductID">
+                                        <option value="">Chọn size</option>
+                                        @foreach (var size in item.ProductSizes ?? Enumerable.Empty<ProductSize>())
+                                        {
+                                            <option value="@size.SizeID">@size.Size.SizeName</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="form-select form-select-sm color-select" data-id="@item.ProductID">
+                                        <option value="">Chọn màu</option>
+                                        @foreach (var color in item.ProductColors ?? Enumerable.Empty<ProductColor>())
+                                        {
+                                            <option value="@color.ColorID">@color.Color.ColorName</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="number" class="form-control form-control-sm quantity-input" min="1" value="1" style="width: 80px;" data-id="@item.ProductID">
+                                </td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <button class="btn btn-light btn-sm add-to-cart" data-id="@item.ProductID" title="Thêm vào giỏ hàng">
+                                            <i class="bi bi-cart-plus"></i>
+                                        </button>
+                                        <button class="btn btn-danger btn-sm remove-from-wishlist" data-id="@item.ProductID" title="Xóa khỏi yêu thích">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="bi bi-heart fs-1 text-muted"></i>
+                <p class="text-muted mt-2">Danh sách yêu thích của bạn đang trống.</p>
+                <a asp-controller="Product" asp-action="Index" class="btn btn-light">Tiếp tục mua sắm</a>
+            </div>
+        }
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1050;"></div>
+
+<style>
+    .table-hover tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+
+    .btn-light {
+        color: #333;
+        border-color: #ccc;
+    }
+
+        .btn-light:hover {
+            background-color: #e9ecef;
+        }
+
+    .btn-danger {
+        color: #fff;
+    }
+
+    .quantity-input {
+        display: inline-block;
+    }
+
+    .btn-group .btn {
+        padding: 6px 12px;
+    }
+</style>
+
+@section Scripts {
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> <!-- Thêm jQuery -->
+    <script>
+        // Hàm hiển thị toast
+        function showToast(message, isSuccess) {
+            const toast = $('<div class="toast align-items-center text-white ' + (isSuccess ? 'bg-success' : 'bg-danger') + ' border-0" role="alert" aria-live="assertive" aria-atomic="true">' +
+                '<div class="d-flex">' +
+                '<div class="toast-body">' + message + '</div>' +
+                '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>' +
+                '</div>' +
+                '</div>');
+            $('#toastContainer').append(toast);
+            toast.toast({ delay: 3000 });
+            toast.toast('show');
+            toast.on('hidden.bs.toast', function () {
+                $(this).remove();
+            });
+        }
+
+        $(document).ready(function () {
+            // Thêm vào giỏ hàng
+            $(document).on('click', '.add-to-cart', function () {
+                const productId = $(this).data('id');
+                const $row = $(this).closest('tr');
+                const sizeId = $row.find('.size-select').val();
+                const colorId = $row.find('.color-select').val();
+                const quantity = parseInt($row.find('.quantity-input').val(), 10);
+
+                // Kiểm tra dữ liệu đầu vào
+                if (!sizeId) {
+                    showToast('Vui lòng chọn kích thước!', false);
+                    return;
+                }
+                if (!colorId) {
+                    showToast('Vui lòng chọn màu sắc!', false);
+                    return;
+                }
+                if (isNaN(quantity) || quantity <= 0) {
+                    showToast('Số lượng phải lớn hơn 0!', false);
+                    return;
+                }
+
+                $.ajax({
+                    url: '@Url.Action("AddToCart", "Cart")',
+                    type: 'POST',
+                    data: {
+                        productId: productId,
+                        sizeId: sizeId,
+                        colorId: colorId,
+                        quantity: quantity,
+                        __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            showToast('Đã thêm vào giỏ hàng thành công!', true);
+                            if (response.cartCount !== undefined) {
+                                $('#cartCount').text(`Cart (${response.cartCount})`);
+                            }
+                            $(document).trigger('cart-updated');
+                        } else {
+                            showToast(response.message || 'Không thể thêm vào giỏ hàng!', false);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        console.error('Lỗi AJAX AddToCart:', xhr.status, xhr.responseText);
+                        showToast('Đã xảy ra lỗi: ' + (xhr.responseText || error), false);
+                    }
+                });
+            });
+
+            // Xóa khỏi wishlist
+            $(document).on('click', '.remove-from-wishlist', function () {
+                const productId = $(this).data('id');
+                const $row = $(this).closest('tr');
+
+                $.ajax({
+                    url: '@Url.Action("ToggleWishlist", "Product")',
+                    type: 'POST',
+                    data: {
+                        productId: productId,
+                        __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            $row.fadeOut(300, function () {
+                                $(this).remove();
+                                if ($('.wishlist-item').length === 0) {
+                                    window.location.reload();
+                                }
+                            });
+                            showToast(response.message || 'Đã xóa khỏi danh sách yêu thích!', true);
+                            $(document).trigger('wishlist-updated');
+                        } else {
+                            showToast(response.message || 'Không thể xóa!', false);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        console.error('Lỗi AJAX ToggleWishlist:', xhr.status, xhr.responseText);
+                        showToast('Đã xảy ra lỗi: ' + (xhr.responseText || error), false);
+                    }
+                });
+            });
+        });
+    </script>
+}
